@@ -66,6 +66,15 @@ class Retriever:
             for meta, similarity in zip(metadatas, similarities)
             if all(key in meta for key in METADATA_KEYS)
         ]
+        if not sources:
+            # A non-empty query over a populated index should never return
+            # nothing; if it does, something is likely wrong (e.g. a wiped or
+            # corrupted index) and must not pass as a "normal" refusal.
+            logger.warning(
+                "Vector store returned 0 sources for a non-empty query "
+                "(possible index issue); question=%r",
+                question.strip()[:80],
+            )
         sources.sort(key=lambda source: source.similarity, reverse=True)
         logger.debug("Retrieved %d source(s) for question: %s", len(sources), question)
         return sources
