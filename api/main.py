@@ -65,7 +65,7 @@ from fastapi.responses import JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
-from src.rag import REFUSAL_MESSAGE, RAGConfig, RAGPipeline  # noqa: E402
+from src.rag import REFUSAL_MESSAGE, RAGConfig, RAGPipeline, build_refusal_hint  # noqa: E402
 from src.rag.data_loader import REQUIRED_COLUMNS, load_dataset  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -367,13 +367,40 @@ class CompareRequest(ChatRequest):
     providers: list[str] = Field(min_length=1, max_length=3)
 
 
-def _serialise_answer(rag_answer, note: str | None = None) -> dict[str, Any]:
-    """RAGAnswer -> frontend-friendly JSON (latencies in ms)."""
+def _refusal_hint_for(pipeline) -> str:
+    """Deterministic topic hint for refusals (memoized per pipeline instance).
+
+    Built with the engine's ``build_refusal_hint`` from the pipeline's cleaned
+    DataFrame; rendered by UIs BELOW the refusal message, never in the answer.
+    """
+    cached = getattr(pipeline, "_refusal_hint", None)
+    if cached:
+        return cached
+    try:
+        hint = build_refusal_hint(pipeline.data)
+    except Exception:  # noqa: BLE001 — hint is best-effort, never breaks a response
+        hint = ""
+    try:
+        pipeline._refusal_hint = hint
+    except Exception:
+        pass
+    return hint
+
+
+def _serialise_answer(rag_answer, note: str | None = None, pipeline=None) -> dict[str, Any]:
+    """RAGAnswer -> frontend-friendly JSON (latencies in ms).
+
+    Adds the meta-layer fields: ``meta`` (deterministic dataset-overview
+    answer) and ``refusal_hint`` (non-empty ONLY when refusal=True).
+    Backwards compatible: every pre-existing field is unchanged.
+    """
     payload: dict[str, Any] = {
         "question": rag_answer.question,
         "answer": rag_answer.answer,
         "grounded": bool(rag_answer.grounded),
         "refusal": bool(rag_answer.refusal),
+        "meta": bool(getattr(rag_answer, "meta", False)),
+        "refusal_hint": _refusal_hint_for(pipeline) if (rag_answer.refusal and pipeline is not None) else "",
         "refusal_message": REFUSAL_MESSAGE,
         "sources": [source.to_dict() for source in rag_answer.sources],
         "provider": rag_answer.llm_provider,
@@ -554,7 +581,7 @@ async def _answer_via_pipeline(request: ChatRequest, provider: str) -> dict[str,
         asyncio.to_thread(pipeline.answer, request.question, request.top_k),
         timeout=ANSWER_TIMEOUT_S,
     )
-    payload = _serialise_answer(rag_answer)
+    payload = _serialise_answer(rag_answer, pipeline=pipeline)
     payload["latency_ms"]["end_to_end"] = round((time.perf_counter() - started) * 1000)
     return payload
 

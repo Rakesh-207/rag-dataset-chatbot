@@ -536,8 +536,10 @@ function answerCardHtml(payload) {
   return `
     <div class="answer-card ${refusal ? "is-refusal" : ""}">
       <div class="answer-text">${escapeHtml(payload.answer)}</div>
+      ${refusal && payload.refusal_hint ? `<div class="refusal-hint">💡 ${escapeHtml(payload.refusal_hint)}</div>` : ""}
       ${payload.note ? `<div class="note-line">ⓘ ${escapeHtml(payload.note)}</div>` : ""}
       <div class="answer-caption">
+        ${payload.meta ? '<span class="badge badge-meta">◇ dataset overview</span>' : ""}
         ${grounded ? '<span class="badge badge-grounded">✓ grounded</span>' : ""}
         ${refusal ? '<span class="badge badge-refusal">⚠ not found in dataset</span>' : ""}
         <span class="badge badge-chip">${escapeHtml(providerDisplayName(payload.provider))} · ${escapeHtml(payload.model || "")}</span>
