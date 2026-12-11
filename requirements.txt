@@ -1,0 +1,10 @@
+# Core RAG engine requirements (Python 3.12)
+pandas>=2.2
+numpy>=1.26
+sentence-transformers>=3.0
+chromadb>=0.5.5
+streamlit>=1.36
+groq>=0.9
+requests>=2.31
+python-dotenv>=1.0
+pytest>=8.0
