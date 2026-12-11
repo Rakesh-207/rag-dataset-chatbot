@@ -90,12 +90,26 @@ The app opens at `http://localhost:8501`. Pick your LLM in the sidebar:
 | Provider | Needs | Notes |
 |---|---|---|
 | **Mock** (default fallback) | nothing | deterministic, offline demo |
-| **Groq** | `GROQ_API_KEY` | fast open-weight Llama / GPT-OSS models |
-| **Ollama** | local Ollama daemon | fully local, e.g. `ollama pull llama3.2` |
+| **Groq** | `GROQ_API_KEY` | fast open-weight models — default `openai/gpt-oss-20b` |
+| **Ollama** | local Ollama daemon | fully local — e.g. `hf.co/LiquidAI/LFM2-1.2B-GGUF:Q4_K_M` (edge LFM2) or `llama3.2` |
 
 ## ⚙️ Configuration
 
 Everything is controlled by `RAGConfig` (see `src/rag/config.py`): dataset path, embedding model, `top_k`, similarity threshold, LLM provider/model, and temperature. The Streamlit sidebar exposes the common knobs (LLM, top-k, show sources).
+
+## 📸 Screenshots
+
+| Grounded answer + cited sources | Grounded refusal (out-of-dataset) |
+|---|---|
+| ![Grounded chat with sources](screenshots/01_chat_grounded.png) | ![Refusal](screenshots/02_chat_refusal.png) |
+
+| Multi-turn history | Evaluation tab (live metrics) |
+|---|---|
+| ![History](screenshots/03_chat_history.png) | ![Evaluation](screenshots/04_evaluation_tab.png) |
+
+| Sidebar & settings | Fresh app overview |
+|---|---|
+| ![Sidebar](screenshots/05_sidebar_settings.png) | ![Overview](screenshots/06_overview.png) |
 
 ## 🧪 Testing & Evaluation
 
@@ -105,6 +119,8 @@ python -m evaluation.run_evaluation  # batch evaluation → evaluation/TEST_REPO
 ```
 
 The evaluation set includes factual, paraphrased, and out-of-dataset questions; each answer is checked for correct grounding (refusals on out-of-dataset questions, no invented facts).
+
+**Latest run — Groq · `openai/gpt-oss-20b` (real API, 2026-12-11):** **16/16 · 100% overall** — 100% factual, 100% paraphrase, 100% out-of-dataset refusal accuracy · mean best similarity 0.539 (0.70 in-dataset) · mean latency 0.47 s · 0 errors. Full table with every question, expected vs. actual answer, and groundedness verdicts: [`evaluation/TEST_REPORT.md`](evaluation/TEST_REPORT.md).
 
 ## 📊 Evaluation Rubric Mapping
 
