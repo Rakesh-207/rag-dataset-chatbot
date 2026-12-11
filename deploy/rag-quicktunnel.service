@@ -1,0 +1,24 @@
+# INTERIM public URL: a free Cloudflare "quick tunnel" (trycloudflare.com).
+# The generated URL is EPHEMERAL — it changes every time this service
+# restarts. Read it with:
+#   journalctl -u rag-quicktunnel -n 50 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com'
+# Replace it with stable hostnames in the Cloudflare dashboard (see
+# deploy/README.md) and then disable this service:
+#   sudo systemctl disable --now rag-quicktunnel
+
+[Unit]
+Description=Cloudflare quick tunnel -> RAG API (127.0.0.1:8020)
+After=network-online.target rag-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=opc
+Group=opc
+# http2: quic connections self-terminate on this box shortly after registration
+ExecStart=/usr/bin/cloudflared --no-autoupdate --protocol http2 tunnel --url http://127.0.0.1:8020
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ScholarBase · RAG Dataset Chatbot</title>
+  <meta name="description" content="Retrieval-augmented chatbot grounded strictly in the college FAQ dataset.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%230b0b12'/%3E%3Cpath d='M32 12 54 23 32 34 10 23z' fill='url(%23g)'/%3E%3Cpath d='M20 28v10c0 4 6 8 12 8s12-4 12-8V28l-12 6z' fill='url(%23g)' opacity='.75'/%3E%3Cpath d='M52 25v12' stroke='%2322d3ee' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+
+    <!-- ======================= Top bar ======================= -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="26" height="26"><defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="#12121c"/><path d="M32 12 54 23 32 34 10 23z" fill="url(#bm)"/><path d="M20 28v10c0 4 6 8 12 8s12-4 12-8V28l-12 6z" fill="url(#bm)" opacity=".7"/><path d="M52 25v12" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round"/></svg>
+        </span>
+        <div class="brand-text">
+          <span class="brand-name">ScholarBase</span>
+          <span class="brand-sub">RAG · college FAQ dataset</span>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Views">
+        <button class="tab is-active" id="tab-chat" role="tab" aria-selected="true" aria-controls="view-chat">Chat</button>
+        <button class="tab" id="tab-eval" role="tab" aria-selected="false" aria-controls="view-eval">Evaluation</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="health-pill" class="health-pill" title="API health — click to refresh" aria-label="API health status">
+          <span class="dot" id="health-dot"></span>
+          <span id="health-label">checking…</span>
+        </button>
+        <button id="btn-settings" class="icon-btn" aria-label="Open settings" title="Settings">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56h.01a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.03Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ======================= Chat view ======================= -->
+    <main class="main">
+      <section id="view-chat" class="view" role="tabpanel" aria-labelledby="tab-chat">
+        <div class="chat-scroll" id="chat-scroll">
+          <div class="chat-column">
+            <div id="chat-empty" class="hero">
+              <div class="hero-badge">Grounded RAG · retrieval + LLM</div>
+              <h1>Ask anything about the college.</h1>
+              <p class="hero-sub">Every answer is retrieved from the FAQ dataset and cited — the bot refuses when the answer isn't in the data.</p>
+              <div class="hero-chips" id="example-chips">
+                <button class="chip" data-q="What is the eligibility criteria for B.Tech admission?">B.Tech eligibility</button>
+                <button class="chip" data-q="How much is the hostel fee for a double AC room?">Hostel fee (AC)</button>
+                <button class="chip" data-q="What are the library timings?">Library timings</button>
+                <button class="chip" data-q="What is the placement rate?">Placement rate</button>
+                <button class="chip" data-q="Who won the 2022 football world cup?">Out of dataset ↗</button>
+              </div>
+            </div>
+            <div id="chat-messages" class="messages" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="composer-wrap">
+          <div class="composer-column">
+            <div class="compare-bar" id="compare-bar" hidden>
+              <span class="compare-label">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v18M16 3v18M3 8h5M3 16h5M16 8h5M16 16h5"/></svg>
+                Compare mode
+              </span>
+              <span class="compare-vs">A</span>
+              <select id="compare-provider-a" class="select select-sm" aria-label="Provider A"></select>
+              <span class="compare-vs">vs</span>
+              <select id="compare-provider-b" class="select select-sm" aria-label="Provider B"></select>
+            </div>
+            <form id="composer" class="composer" autocomplete="off">
+              <textarea id="question-input" rows="1" placeholder="Ask a question about the dataset…" aria-label="Question" maxlength="2000"></textarea>
+              <button type="submit" id="send-btn" class="send-btn" aria-label="Send question" disabled>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+              </button>
+            </form>
+            <div class="composer-meta">
+              <label class="switch">
+                <input type="checkbox" id="compare-toggle">
+                <span class="switch-track" aria-hidden="true"></span>
+                <span class="switch-label">Compare providers</span>
+              </label>
+              <span class="composer-hint" id="composer-hint">Enter to send · Shift+Enter for a new line</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================= Evaluation view ======================= -->
+      <section id="view-eval" class="view is-hidden" role="tabpanel" aria-labelledby="tab-eval">
+        <div class="eval-column">
+          <div class="eval-head">
+            <div>
+              <h1>Evaluation suite</h1>
+              <p class="eval-sub">16 curated cases — 7 factual, 4 paraphrased, 5 out-of-dataset (correct behaviour = refusal). Runs the real pipeline end-to-end.</p>
+            </div>
+            <div class="eval-controls">
+              <select id="eval-provider" class="select" aria-label="Provider for evaluation"></select>
+              <button id="eval-run" class="btn-primary">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+                Run evaluation
+              </button>
+            </div>
+          </div>
+
+          <div id="eval-status" class="eval-status" hidden>
+            <div class="shimmer-line"></div>
+            <span id="eval-status-text">Running the battery…</span>
+          </div>
+
+          <div id="eval-metrics" class="metric-grid" hidden></div>
+          <div id="eval-results" class="results-wrap" hidden>
+            <div class="results-head">
+              <h2>Per-case results</h2>
+              <span id="eval-meta" class="results-meta"></span>
+            </div>
+            <div class="table-wrap">
+              <table class="results-table">
+                <thead>
+                  <tr><th>#</th><th>Type</th><th>Question</th><th>Verdict</th><th>Best sim</th><th>Latency</th></tr>
+                </thead>
+                <tbody id="eval-rows"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ======================= Settings drawer ======================= -->
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+    <aside class="drawer" id="settings-drawer" aria-label="Settings" aria-hidden="true">
+      <div class="drawer-head">
+        <h2>Settings</h2>
+        <button class="icon-btn" id="btn-close-settings" aria-label="Close settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="field-label">LLM provider</div>
+        <div class="provider-list" id="provider-list"><!-- radio cards injected --></div>
+
+        <div class="field-label">Model <span class="field-hint">for the selected provider</span></div>
+        <input id="model-input" class="text-input" list="model-list" placeholder="provider default" spellcheck="false">
+        <datalist id="model-list"></datalist>
+
+        <div class="slider-row">
+          <div class="slider-head"><span class="field-label">Top K</span><output id="out-top-k">5</output></div>
+          <input type="range" id="slider-top-k" min="1" max="10" step="1" value="5">
+          <p class="slider-hint">Number of dataset passages retrieved per question.</p>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head"><span class="field-label">Similarity gate</span><output id="out-min-sim">0.30</output></div>
+          <input type="range" id="slider-min-sim" min="0" max="0.8" step="0.05" value="0.3">
+          <p class="slider-hint">Refuse when the best match scores below this cosine similarity.</p>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head"><span class="field-label">Temperature</span><output id="out-temp">0.10</output></div>
+          <input type="range" id="slider-temp" min="0" max="1" step="0.05" value="0.1">
+          <p class="slider-hint">Low keeps answers deterministic; only affects LLM providers.</p>
+        </div>
+
+        <div class="drawer-sep"></div>
+        <div class="sysinfo" id="sysinfo"><!-- populated from /api/health --></div>
+
+        <button id="btn-reset" class="btn-ghost">Reset to defaults</button>
+      </div>
+    </aside>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

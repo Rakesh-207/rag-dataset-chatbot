@@ -8,6 +8,8 @@ venv/
 
 # Data / indexes (regenerable)
 chroma_db/
+chroma_db_api/
+api/uploads/
 *.duckdb
 *.wal
 

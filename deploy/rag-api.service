@@ -1,0 +1,26 @@
+# RAG Dataset Chatbot — FastAPI backend
+# NOTE: binds 0.0.0.0 so the Cloudflare tunnel (either connector: VPS or Pi)
+# can reach it via the VPS Tailscale IP. OCI's default-deny security list
+# keeps this unreachable from the open internet (tailnet/tunnel only).
+# Port 8020 chosen because 8000 is occupied on the VPS (existing http.server).
+
+[Unit]
+Description=RAG Dataset Chatbot - FastAPI backend (uvicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=opc
+Group=opc
+WorkingDirectory=/home/opc/rag-dataset-chatbot
+ExecStart=/home/opc/rag-dataset-chatbot/.venv/bin/uvicorn api.main:app --host 0.0.0.0 --port 8020 --workers 1
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+# Hard cap so slow LLMs cannot wedge the API (mirrors API_ANSWER_TIMEOUT logic)
+Environment=API_ANSWER_TIMEOUT=120
+Environment=API_EVAL_TIMEOUT=600
+
+[Install]
+WantedBy=multi-user.target

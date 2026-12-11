@@ -1,0 +1,23 @@
+# RAG Dataset Chatbot — Streamlit app (the graded spec UI)
+# NOTE: binds 0.0.0.0 on port 8502 — 8501 is occupied on the VPS by the
+# pre-existing "voltage-lens" Streamlit dashboard. Reachable via the
+# tailnet/tunnel only (OCI default-deny security list).
+
+[Unit]
+Description=RAG Dataset Chatbot - Streamlit app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=opc
+Group=opc
+WorkingDirectory=/home/opc/rag-dataset-chatbot
+ExecStart=/home/opc/rag-dataset-chatbot/.venv/bin/streamlit run app.py --server.address 0.0.0.0 --server.port 8502 --server.headless true
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+Environment=STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+
+[Install]
+WantedBy=multi-user.target
