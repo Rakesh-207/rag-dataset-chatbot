@@ -1,0 +1,16 @@
+# Cloudflare Tunnel "rag-chatbot" — dedicated, locally-managed tunnel for this project.
+# Created with the account origin certificate (cloudflared tunnel login); no dashboard needed.
+# This config runs ON the VPS next to the services, so localhost service URLs are correct
+# (single connector — the multi-connector localhost caveat does not apply here).
+tunnel: 1b0a45f8-13e3-4991-8df7-8944c87f6477
+credentials-file: /home/opc/rag-dataset-chatbot/deploy/cloudflared/1b0a45f8-13e3-4991-8df7-8944c87f6477.json
+
+ingress:
+  # Modern web app (FastAPI serves webui/ + /api/*)
+  - hostname: rag.sometunnel.online
+    service: http://localhost:8020
+  # Streamlit chat app
+  - hostname: streamlit.sometunnel.online
+    service: http://localhost:8502
+  # catch-all: anything else gets a 404
+  - service: http_status:404

@@ -10,6 +10,8 @@ venv/
 chroma_db/
 chroma_db_api/
 api/uploads/
+# Cloudflare tunnel credentials — never commit
+deploy/cloudflared/*.json
 *.duckdb
 *.wal
 

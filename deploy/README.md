@@ -147,3 +147,14 @@ open http://127.0.0.1:8010
 
 The frontend is plain static files — no build step. To point the UI at a remote API
 (e.g. for a Cloudflare Pages deploy), set `API_BASE` at the top of `webui/app.js`.
+
+---
+
+## UPDATE — Stable public tunnel is LIVE (supersedes the quick-tunnel interim)
+
+A dedicated, locally-managed Cloudflare tunnel **`rag-chatbot`** now serves both apps. The interim quick tunnel was platform-broken (edge 404s) and has been retired on the VPS (`systemctl disable --now rag-quicktunnel`).
+
+- **https://rag.sometunnel.online** → `http://localhost:8020` (FastAPI + modern web UI)
+- **https://streamlit.sometunnel.online** → `http://localhost:8502` (Streamlit app)
+
+Assets: `deploy/cloudflared/config.yml` (ingress rules, versioned) and `deploy/cloudflared/cloudflared-rag.service` (systemd unit, installed on the VPS as `cloudflared-rag`). The tunnel credentials JSON lives **only on the VPS** (`deploy/cloudflared/*.json`, gitignored) — never commit it. DNS routes were created with `cloudflared tunnel route dns` using the account origin certificate — no Cloudflare dashboard needed. To rebuild from scratch: `cloudflared tunnel create <name>` → `cloudflared tunnel route dns <name> <hostname>` → copy config + creds to the VPS → `systemctl enable --now cloudflared-rag`.

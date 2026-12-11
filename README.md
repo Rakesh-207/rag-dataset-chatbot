@@ -6,6 +6,8 @@ A Retrieval-Augmented Generation (RAG) chatbot that answers user questions **str
 
 Built as the AI/ML Trainee selection task (SimplyFI Softech India Pvt. Ltd.) — a complete, working RAG system: dataset cleaning, Sentence-Transformers embeddings, ChromaDB vector search, grounded LLM generation, and a Streamlit chat UI with citations, similarity scores, conversation history, and a built-in evaluation page.
 
+**🌐 Live demo (deployed on a VPS behind a Cloudflare tunnel):** [rag.sometunnel.online](https://rag.sometunnel.online) — modern web app · [streamlit.sometunnel.online](https://streamlit.sometunnel.online) — Streamlit app
+
 ---
 
 ## ✨ Features
@@ -123,9 +125,10 @@ The same engine powers a second frontend: a modern web app served by a FastAPI b
 - **Backend** — `api/main.py`: `/api/chat`, `/api/compare` (two LLMs side-by-side), `/api/evaluate`, `/api/upload_dataset`, `/api/health` (instant, probes live provider availability).
 - **Frontend** — `webui/`, a framework-free dark SPA: typing shimmer, grounded/refusal badges, similarity-bar sources with row-id citations, settings drawer, compare mode, evaluation tab. No build step, no node.
 - **LLM routing** — Groq (default `openai/gpt-oss-20b`) + self-hosted Ollama (LFM2-1.2B edge model / llama3.2:3b) + offline Mock; availability is probed live and per-stage latency is shown per answer.
-- **Deploy** — `bash deploy/deploy_vps.sh` (rsync + uv + systemd) starts `rag-api` (web app, port 8020) and `rag-streamlit` (this project's Streamlit app, port 8502) on the host, reachable through a Cloudflare tunnel. Stable public hostnames + full instructions: [`deploy/README.md`](deploy/README.md).
+- **Deploy** — `bash deploy/deploy_vps.sh` (rsync + uv + systemd) starts `rag-api` (web app, port 8020) and `rag-streamlit` (this project's Streamlit app, port 8502) on the host. A dedicated, locally-managed Cloudflare tunnel (`deploy/cloudflared/`) publishes both apps — created with the account origin certificate, no dashboard required.
+- **Live right now** — modern web app: **https://rag.sometunnel.online** · Streamlit app: **https://streamlit.sometunnel.online**. Verified end-to-end through the public URL: Groq (`openai/gpt-oss-20b`) grounded answers in under a second, exact refusals on out-of-dataset questions, and self-hosted Ollama models selectable in the UI.
 
-Verified live on the deploy host (ARM VPS): mock answers ~117 ms, Groq answers < 1 s, out-of-dataset questions refused at the retrieval gate in ~146 ms — the LLM is never even called — and self-hosted LFM2-1.2B answers fully grounded.
+Verified on the deploy host (ARM VPS): mock answers ~117 ms, Groq answers < 1 s, out-of-dataset questions refused at the retrieval gate in ~146 ms — the LLM is never even called — and self-hosted LFM2-1.2B answers fully grounded.
 
 ## 🧪 Testing & Evaluation
 
