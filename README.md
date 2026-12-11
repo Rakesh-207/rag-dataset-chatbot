@@ -12,10 +12,12 @@ Built as the AI/ML Trainee selection task (SimplyFI Softech India Pvt. Ltd.) —
 
 - **Strict grounding** — the LLM is only ever given the retrieved context; a similarity gate + grounded prompt refuse out-of-dataset questions instead of hallucinating.
 - **Full RAG pipeline** — load & clean CSV/JSON → chunk into documents → embed with `all-MiniLM-L6-v2` → index in ChromaDB → retrieve top-k → generate a grounded answer.
-- **Multiple LLM backends** — Groq (Llama / GPT-OSS), Ollama (local), or a deterministic offline **mock** provider for keyless demo/tests.
+- **Multiple LLM backends** — Groq (GPT-OSS, default `openai/gpt-oss-20b`), Ollama (self-hosted), or a deterministic offline **mock** provider for keyless demo/tests.
 - **Streamlit chat UI** — chat history, retrieved source rows with similarity scores, per-answer latency, and dataset upload.
 - **Evaluation page** — runs a battery of factual, paraphrased, and out-of-dataset questions and reports retrieval accuracy and groundedness.
 - **Clean, tested code** — pytest unit tests for every pipeline stage, typed dataclasses, and a single-file orchestration API.
+- **Bonus: deployed modern web app** — FastAPI backend + framework-free dark web UI (side-by-side LLM compare mode, live provider status, in-browser evaluation page), one-command VPS deploy behind Cloudflare.
+- **Bonus: multi-LLM routing** — Groq cloud models + self-hosted Ollama models (LFM2-1.2B edge / llama3.2:3b) + offline Mock, with per-provider latency surfaced in the UI.
 
 ## 🏗️ Architecture
 
@@ -58,11 +60,14 @@ rag-dataset-chatbot/
 │   ├── generator.py            # grounded prompt + answer synthesis
 │   └── pipeline.py             # RAGPipeline orchestrator
 ├── evaluation/
-│   ├── test_questions.py       # 12+ factual/paraphrased/out-of-dataset questions
+│   ├── test_questions.py       # 16 factual/paraphrased/out-of-dataset questions
 │   ├── run_evaluation.py       # batch runner → metrics
-│   └── TEST_REPORT.md          # recorded results
-├── tests/                      # pytest unit tests
-└── screenshots/                # working-chatbot screenshots
+│   └── TEST_REPORT.md          # recorded results (real Groq run)
+├── tests/                      # pytest unit tests (66)
+├── screenshots/                # working-chatbot screenshots
+├── api/                        # bonus: FastAPI backend (chat/compare/evaluate/upload/health)
+├── webui/                      # bonus: modern web UI (static, no build step)
+└── deploy/                     # bonus: one-command VPS deploy + systemd units + tunnel guide
 ```
 
 ## 🚀 Quick Start
@@ -110,6 +115,17 @@ Everything is controlled by `RAGConfig` (see `src/rag/config.py`): dataset path,
 | Sidebar & settings | Fresh app overview |
 |---|---|
 | ![Sidebar](screenshots/05_sidebar_settings.png) | ![Overview](screenshots/06_overview.png) |
+
+## 🌐 Live Deployment (bonus track)
+
+The same engine powers a second frontend: a modern web app served by a FastAPI backend.
+
+- **Backend** — `api/main.py`: `/api/chat`, `/api/compare` (two LLMs side-by-side), `/api/evaluate`, `/api/upload_dataset`, `/api/health` (instant, probes live provider availability).
+- **Frontend** — `webui/`, a framework-free dark SPA: typing shimmer, grounded/refusal badges, similarity-bar sources with row-id citations, settings drawer, compare mode, evaluation tab. No build step, no node.
+- **LLM routing** — Groq (default `openai/gpt-oss-20b`) + self-hosted Ollama (LFM2-1.2B edge model / llama3.2:3b) + offline Mock; availability is probed live and per-stage latency is shown per answer.
+- **Deploy** — `bash deploy/deploy_vps.sh` (rsync + uv + systemd) starts `rag-api` (web app, port 8020) and `rag-streamlit` (this project's Streamlit app, port 8502) on the host, reachable through a Cloudflare tunnel. Stable public hostnames + full instructions: [`deploy/README.md`](deploy/README.md).
+
+Verified live on the deploy host (ARM VPS): mock answers ~117 ms, Groq answers < 1 s, out-of-dataset questions refused at the retrieval gate in ~146 ms — the LLM is never even called — and self-hosted LFM2-1.2B answers fully grounded.
 
 ## 🧪 Testing & Evaluation
 
