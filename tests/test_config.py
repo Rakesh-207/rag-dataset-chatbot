@@ -17,7 +17,7 @@ class TestDefaults:
         assert config.collection_name == "college_faq"
         assert config.embedding_model == "sentence-transformers/all-MiniLM-L6-v2"
         assert config.llm_provider == "mock"
-        assert config.llm_model == "llama-3.1-8b-instant"
+        assert config.llm_model == "openai/gpt-oss-20b"
         assert config.top_k == 5
         assert config.min_similarity == pytest.approx(0.30)
         assert config.temperature == pytest.approx(0.1)

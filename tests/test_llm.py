@@ -36,7 +36,7 @@ class TestGroqClient:
     def test_requires_api_key(self, monkeypatch) -> None:
         monkeypatch.delenv("GROQ_API_KEY", raising=False)
         with pytest.raises(RuntimeError, match="GROQ_API_KEY is not set"):
-            GroqClient(model="llama-3.1-8b-instant", api_key=None)
+            GroqClient(model="openai/gpt-oss-20b", api_key=None)
 
 
 class TestOllamaClient:
@@ -61,9 +61,9 @@ class TestGetLLMFactory:
 
     def test_groq_provider_uses_env_key(self, monkeypatch) -> None:
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
-        client = get_llm(RAGConfig(llm_provider="groq", llm_model="llama-3.1-8b-instant"))
+        client = get_llm(RAGConfig(llm_provider="groq", llm_model="openai/gpt-oss-20b"))
         assert isinstance(client, GroqClient)
-        assert client.name == "groq:llama-3.1-8b-instant"
+        assert client.name == "groq:openai/gpt-oss-20b"
 
     def test_groq_provider_without_key_raises(self, monkeypatch) -> None:
         monkeypatch.delenv("GROQ_API_KEY", raising=False)

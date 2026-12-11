@@ -32,7 +32,7 @@ class LLMClient(ABC):
     @property
     @abstractmethod
     def name(self) -> str:
-        """Human-readable backend identifier, e.g. ``"groq:llama-3.1-8b-instant"``."""
+        """Human-readable backend identifier, e.g. ``"groq:openai/gpt-oss-20b"``."""
 
     @abstractmethod
     def chat(self, system_prompt: str, user_prompt: str) -> str:

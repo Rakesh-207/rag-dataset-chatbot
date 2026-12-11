@@ -50,7 +50,7 @@ class RAGConfig:
     collection_name: str = "college_faq"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     llm_provider: str = "mock"  # "groq" | "ollama" | "mock"
-    llm_model: str = "llama-3.1-8b-instant"
+    llm_model: str = "openai/gpt-oss-20b"
     top_k: int = 5
     min_similarity: float = 0.30  # retrieval gate; below best similarity -> refuse
     temperature: float = 0.1
