@@ -7,6 +7,9 @@ This module owns the frozen API contract with the Streamlit UI::
     result   = pipeline.answer(question)             # RAGAnswer
 
 Grounding behaviour:
+* meta/scope questions (greetings, "What is this dataset about?", ...) are
+  answered deterministically from the dataset itself with ``meta=True`` —
+  no LLM call (see :mod:`src.rag.meta`);
 * if retrieval finds nothing, or the best similarity is below
   ``config.min_similarity``, the LLM is NOT called and the answer is exactly
   ``REFUSAL_MESSAGE`` with ``refusal=True, grounded=False``;
@@ -28,6 +31,7 @@ from .embedder import Embedder
 from .generator import Generator, REFUSAL_MESSAGE, is_refusal
 from .llm import get_llm
 from .logging_util import get_logger
+from .meta import build_meta_answer, meta_intent
 from .retriever import Retriever, Source
 from .vector_store import VectorStore
 
@@ -47,6 +51,7 @@ class RAGAnswer:
     llm_model: str
     retrieval_time: float   # seconds
     generation_time: float  # seconds
+    meta: bool = False      # True for deterministic dataset/meta-scope answers
 
 
 class RAGPipeline:
@@ -84,8 +89,30 @@ class RAGPipeline:
         return self.retriever.retrieve(question, k)
 
     def answer(self, question: str, k: int | None = None) -> RAGAnswer:
-        """Answer ``question`` strictly from the dataset, refusing otherwise."""
+        """Answer ``question`` strictly from the dataset, refusing otherwise.
+
+        Meta/scope questions ("What is this dataset about?", greetings,
+        thanks, ...) are answered deterministically from the dataset stats
+        themselves — no LLM call — and return ``meta=True``.  Everything
+        else follows the unchanged gate -> generator -> post-check flow.
+        """
         started = time.perf_counter()
+        intent = meta_intent(question)
+        if intent is not None:
+            retrieval_time = time.perf_counter() - started
+            logger.info("Meta intent '%s' detected; answering from dataset stats (no LLM)", intent)
+            return RAGAnswer(
+                question=question,
+                answer=build_meta_answer(question, intent, self.data),
+                grounded=True,
+                refusal=False,
+                sources=[],
+                llm_provider=self.config.llm_provider,
+                llm_model=self.config.llm_model,
+                retrieval_time=retrieval_time,
+                generation_time=0.0,
+                meta=True,
+            )
         sources = self.retrieve(question, k)
         retrieval_time = time.perf_counter() - started
 

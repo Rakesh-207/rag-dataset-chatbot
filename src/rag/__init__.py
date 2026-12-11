@@ -8,6 +8,16 @@ Exposes the frozen public API consumed by the Streamlit UI::
 from .config import RAGConfig, load_env
 from .generator import REFUSAL_MESSAGE, Generator, is_refusal
 from .llm import get_llm
+from .meta import (
+    INTENT_CAPABILITY,
+    INTENT_GREETING,
+    INTENT_IDENTITY,
+    INTENT_SCOPE,
+    INTENT_THANKS,
+    build_meta_answer,
+    build_refusal_hint,
+    meta_intent,
+)
 from .pipeline import RAGAnswer, RAGPipeline, Source
 
 __all__ = [
@@ -20,4 +30,12 @@ __all__ = [
     "REFUSAL_MESSAGE",
     "is_refusal",
     "get_llm",
+    "meta_intent",
+    "build_meta_answer",
+    "build_refusal_hint",
+    "INTENT_SCOPE",
+    "INTENT_IDENTITY",
+    "INTENT_CAPABILITY",
+    "INTENT_GREETING",
+    "INTENT_THANKS",
 ]
