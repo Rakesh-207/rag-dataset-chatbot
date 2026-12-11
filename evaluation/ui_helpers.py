@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import tempfile
 from datetime import datetime
@@ -19,6 +20,46 @@ import streamlit as st
 
 #: Directory where uploaded datasets are staged (outside the repo).
 UPLOAD_DIR = Path(tempfile.gettempdir()) / "rag_chatbot_uploads"
+
+#: Model picker catalogs shown in the sidebar, per provider. The first entry
+#: of each list is the default. Groq list = live catalog verified on
+#: 2026-12-11 (the Llama 3.x line was retired by Groq).
+MODEL_CATALOGS = {
+    "groq": ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b",
+             "allam-2-7b"],
+    "ollama": ["hf.co/LiquidAI/LFM2-1.2B-GGUF:Q4_K_M", "llama3.2:3b"],
+    "mock": ["mock-extractive"],
+}
+#: Final picker option that reveals a free-text field for power users.
+CUSTOM_MODEL_OPTION = "Custom…"
+
+
+def default_provider() -> str:
+    """Sidebar default: groq when a key is configured, offline mock otherwise."""
+    return "groq" if os.getenv("GROQ_API_KEY") else "mock"
+
+
+def render_model_picker(provider: str) -> str:
+    """Render the sidebar model picker and return the chosen model ID.
+
+    A provider-scoped dropdown (first catalog entry = default) plus a final
+    ``Custom…`` option that reveals a free-text field for any other model
+    ID, so power users lose nothing.
+    """
+    default = MODEL_CATALOGS[provider][0]
+    options = MODEL_CATALOGS[provider] + [CUSTOM_MODEL_OPTION]
+    pick = st.sidebar.selectbox(
+        "Model", options, key=f"model_pick_{provider}",
+        help="Pick a model from the list — “Custom…” reveals a free-text "
+             "field for any other model ID.",
+    )
+    if pick != CUSTOM_MODEL_OPTION:
+        return pick
+    custom = st.sidebar.text_input(
+        "Custom model ID", value=default, key=f"model_custom_{provider}",
+        help=f"Any model ID accepted by {provider} (default: {default}).",
+    )
+    return custom.strip() or default
 
 
 def sha12(data: bytes) -> str:

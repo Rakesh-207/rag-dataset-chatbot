@@ -29,7 +29,6 @@ if str(REPO_ROOT) not in sys.path:
 
 from evaluation.run_evaluation import (  # noqa: E402
     DEFAULT_DATASET,
-    DEFAULT_MODELS,
     build_report,
     run_cases,
     summarize,
@@ -39,9 +38,11 @@ from evaluation.ui_helpers import (  # noqa: E402
     UPLOAD_DIR,
     conversation_markdown,
     default_dataset_digest,
+    default_provider,
     friendly_error,
     normalize_to_csv,
     pipeline_stats,
+    render_model_picker,
     sanitize_collection_name,
     sha12,
 )
@@ -178,14 +179,13 @@ def render_sidebar(handle: dict, refusal_message: str) -> None:
     st.sidebar.header("⚙️ Configuration")
 
     provider = st.sidebar.selectbox(
-        "LLM provider", list(PROVIDERS), format_func=lambda p: PROVIDERS[p][0],
+        "LLM provider", list(PROVIDERS),
+        index=list(PROVIDERS).index(default_provider()),
+        format_func=lambda p: PROVIDERS[p][0],
         help="Mock works offline; Groq/Ollama generate fluent answers.",
     )
     st.sidebar.caption(PROVIDERS[provider][1])
-    model = st.sidebar.text_input(
-        "Model name", value=DEFAULT_MODELS[provider], key=f"model_{provider}",
-        help=f"Default for {provider}: {DEFAULT_MODELS[provider]}",
-    )
+    model = render_model_picker(provider)
     temperature = st.sidebar.slider("Temperature", 0.0, 1.0, 0.1, 0.05,
                                     help="Lower = more deterministic answers.")
     top_k = st.sidebar.slider("Top-K retrieved documents", 1, 10, 5,
@@ -199,7 +199,7 @@ def render_sidebar(handle: dict, refusal_message: str) -> None:
 
     st.session_state.settings = {
         "provider": provider,
-        "model": model.strip() or DEFAULT_MODELS[provider],
+        "model": model,
         "temperature": float(temperature),
         "top_k": int(top_k),
         "min_similarity": float(min_similarity),
