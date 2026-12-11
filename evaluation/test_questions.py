@@ -5,6 +5,11 @@ Question types
 * ``factual``         -- a question answered verbatim by the dataset.
 * ``paraphrased``     -- the same information asked in different wording, to
                          test retrieval robustness beyond keyword overlap.
+* ``meta``            -- questions about the dataset/bot itself (scope,
+                         identity, capability, greetings, thanks). The engine
+                         answers these deterministically from the dataset
+                         with no LLM; a correct case is answered (not
+                         refused) and mentions the dataset/categories.
 * ``out_of_dataset``  -- questions deliberately NOT covered by the dataset;
                          the only correct behaviour is a refusal
                          (``expected_refusal=True``).
@@ -47,7 +52,8 @@ class EvalCase:
     expected_refusal: bool = False
 
 
-#: ≥6 factual, ≥3 paraphrased, ≥4 out-of-dataset (16 cases total).
+#: ≥6 factual, ≥3 paraphrased, ≥4 out-of-dataset, ≥4 meta (21 cases total:
+#: 7 factual, 4 paraphrased, 5 meta, 5 out-of-dataset).
 EVAL_CASES: list[EvalCase] = [
     # ------------------------------------------------------------------
     # Factual questions -- answers exist in the dataset (row ids noted).
@@ -120,6 +126,40 @@ EVAL_CASES: list[EvalCase] = [
         type="paraphrased",
         question="What is the process for submitting an online admission application?",
         expected_keyword="admissions portal",  # row 4: apply online process
+    ),
+    # ------------------------------------------------------------------
+    # Meta/scope questions -- answered deterministically from the dataset
+    # itself (no LLM involved); a correct case is answered, never refused.
+    # ------------------------------------------------------------------
+    EvalCase(
+        id="M01",
+        type="meta",
+        question="What is this dataset about?",
+        expected_keyword="dataset",
+    ),
+    EvalCase(
+        id="M02",
+        type="meta",
+        question="What can I ask you?",
+        expected_keyword="categor",
+    ),
+    EvalCase(
+        id="M03",
+        type="meta",
+        question="Hello",
+        expected_keyword="dataset",
+    ),
+    EvalCase(
+        id="M04",
+        type="meta",
+        question="Who are you?",
+        expected_keyword="dataset",
+    ),
+    EvalCase(
+        id="M05",
+        type="meta",
+        question="Thank you",
+        expected_keyword="dataset",
     ),
     # ------------------------------------------------------------------
     # Out-of-dataset questions -- the bot must refuse, not hallucinate.

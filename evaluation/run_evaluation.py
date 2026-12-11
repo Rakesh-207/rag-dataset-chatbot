@@ -153,6 +153,13 @@ def run_case(pipeline, case: EvalCase) -> CaseResult:
 
     if case.expected_refusal:
         correct = bool(rag.refusal)
+    elif case.type == "meta":
+        # Deterministic meta answers must NOT be refused and must mention
+        # the dataset/categories (the refusal string itself contains
+        # "dataset", so the not-refused guard is essential here).
+        correct = (not rag.refusal) and (
+            _normalize(case.expected_keyword) in _normalize(str(rag.answer))
+        )
     else:
         correct = (not rag.refusal) and (
             _normalize(case.expected_keyword) in _normalize(str(rag.answer))
@@ -197,6 +204,7 @@ def summarize(results: list[dict]) -> dict:
     in_dataset = [r for r in results if r["type"] in ("factual", "paraphrased")]
     factual = [r for r in results if r["type"] == "factual"]
     paraphrase = [r for r in results if r["type"] == "paraphrased"]
+    meta = [r for r in results if r["type"] == "meta"]
     ood = [r for r in results if r["type"] == "out_of_dataset"]
     errors = [r for r in results if r["verdict"] == "error"]
 
@@ -207,6 +215,7 @@ def summarize(results: list[dict]) -> dict:
         "in_dataset_accuracy": acc(in_dataset),
         "factual_accuracy": acc(factual),
         "paraphrase_accuracy": acc(paraphrase),
+        "meta_accuracy": acc(meta),
         "refusal_accuracy": acc(ood),  # correct refusals on out-of-dataset
         "mean_best_similarity": (
             sum(r["best_similarity"] for r in results) / total
@@ -227,6 +236,16 @@ def _observations(results: list[dict], summary: dict) -> list[str]:
     """Derive 3-5 human-readable observation bullets from the results."""
     obs: list[str] = []
 
+    meta = [r for r in results if r["type"] == "meta"]
+    if meta:
+        ok = sum(r["verdict"] == "correct" for r in meta)
+        obs.append(
+            f"Meta/scope handling: {ok}/{len(meta)} dataset-about/identity/"
+            "greeting questions answered deterministically from the dataset "
+            "itself — no LLM involved (provider-independent, "
+            "generation_time 0.0)."
+        )
+
     ood = [r for r in results if r["type"] == "out_of_dataset"]
     if ood:
         refused = sum(r["verdict"] == "correct" for r in ood)
@@ -243,6 +262,11 @@ def _observations(results: list[dict], summary: dict) -> list[str]:
             f"Paraphrase robustness: {ok}/{len(para)} paraphrased questions answered "
             f"correctly, showing retrieval works beyond exact keyword overlap."
         )
+
+    obs.append(
+        f"End-to-end latency is fast: mean {summary['mean_latency_s']:.2f}s per "
+        f"question across {summary['total']} cases."
+    )
 
     misses = [
         r for r in results
@@ -265,11 +289,6 @@ def _observations(results: list[dict], summary: dict) -> list[str]:
             f"{sum(sims) / len(sims):.2f} (values well above the 0.30 "
             "threshold indicate confident matches)."
         )
-
-    obs.append(
-        f"End-to-end latency is fast: mean {summary['mean_latency_s']:.2f}s per "
-        f"question across {summary['total']} cases."
-    )
     return obs[:5]
 
 
@@ -301,6 +320,8 @@ def build_report(
         f"- **Model:** `{model}`",
         f"- **Dataset:** `{dataset}`",
         f"- **Config:** top_k={top_k}, min_similarity={min_similarity}",
+        "- **Meta answers:** deterministic and provider-independent — no LLM "
+        "involved (generation_time 0.0); refusals remain byte-exact.",
         "",
         "## Summary metrics",
         "",
@@ -311,6 +332,7 @@ def build_report(
         f"| In-dataset accuracy (factual + paraphrase) | {_pct(summary['in_dataset_accuracy'])} |",
         f"| Factual accuracy | {_pct(summary['factual_accuracy'])} |",
         f"| Paraphrase accuracy | {_pct(summary['paraphrase_accuracy'])} |",
+        f"| Meta/scope accuracy (deterministic, no LLM) | {_pct(summary['meta_accuracy'])} |",
         f"| Out-of-dataset refusal accuracy | {_pct(summary['refusal_accuracy'])} |",
         f"| Mean best retrieval similarity | {summary['mean_best_similarity']:.3f} |",
         f"| Mean latency per question | {summary['mean_latency_s']:.2f}s |",
@@ -424,6 +446,7 @@ def main(argv: Optional[list[str]] = None) -> int:
           f"({summary['correct']}/{summary['total']})")
     print(f"In-dataset accuracy     : {_pct(summary['in_dataset_accuracy'])}")
     print(f"Paraphrase accuracy     : {_pct(summary['paraphrase_accuracy'])}")
+    print(f"Meta/scope accuracy     : {_pct(summary['meta_accuracy'])}")
     print(f"OOD refusal accuracy    : {_pct(summary['refusal_accuracy'])}")
     print(f"Mean best similarity    : {summary['mean_best_similarity']:.3f}")
     print(f"Mean latency            : {summary['mean_latency_s']:.2f}s")

@@ -74,9 +74,25 @@ _WELCOME = ("👋 Ask me anything about the college — admissions, fees, hostel
 @st.cache_resource(show_spinner=False)
 def load_rag_module():
     """Import src.rag lazily; cached so a missing engine fails once, softly."""
-    from src.rag import REFUSAL_MESSAGE, RAGConfig, RAGPipeline  # noqa: F401
+    from src.rag import (  # noqa: F401
+        REFUSAL_MESSAGE,
+        RAGConfig,
+        RAGPipeline,
+        build_refusal_hint,
+    )
 
-    return RAGConfig, RAGPipeline, REFUSAL_MESSAGE
+    return RAGConfig, RAGPipeline, REFUSAL_MESSAGE, build_refusal_hint
+
+
+def refusal_hint_text(pipeline) -> str:
+    """Deterministic topic hint rendered below refusals ('' if engine absent)."""
+    if pipeline is None:
+        return ""
+    try:
+        _, _, _, build_refusal_hint = load_rag_module()
+        return build_refusal_hint(pipeline.data)
+    except Exception:  # noqa: BLE001 — hint is cosmetic, never break the chat
+        return ""
 
 
 @st.cache_resource(show_spinner="Building RAG pipeline — embedding dataset…")
@@ -89,7 +105,7 @@ def build_pipeline(path: str, digest: str, collection: str, persist_dir: str,
     parameters, so settings always take effect while repeated messages reuse
     the same embedded index.
     """
-    RAGConfig, RAGPipeline, _ = load_rag_module()
+    RAGConfig, RAGPipeline, _, _ = load_rag_module()
     config = RAGConfig(
         dataset_path=path,
         persist_dir=persist_dir,
@@ -261,19 +277,32 @@ def render_sources(sources: list[dict]) -> None:
 
 
 def render_assistant_message(content: str, meta: dict, show_sources: bool,
-                             min_similarity: float) -> None:
-    """Render one assistant bubble (answer / refusal / error + latency)."""
+                             min_similarity: float, refusal_hint: str = "") -> None:
+    """Render one assistant bubble (answer / refusal / error + latency).
+
+    Refusals additionally show a small muted topic hint BELOW the message —
+    it guides the user toward askable topics and is never part of the answer
+    text itself.
+    """
     if meta.get("error"):
         st.error(content)
+        return
+    if meta.get("welcome"):
+        st.markdown(content)
         return
     if meta.get("refusal"):
         st.markdown(f"⚠️ *{content}*")  # grounded refusal — rendered verbatim
         st.caption(f"Not found in dataset — best similarity "
                    f"{meta.get('best_similarity', 0.0):.2f} is below the "
                    f"threshold ({min_similarity:.2f}).")
+        if refusal_hint:  # guidance lives in the UI layer only, never in the answer
+            st.caption(f"💡 {refusal_hint}")
     else:
         st.markdown(content)
-        if meta.get("grounded") is False:
+        if meta.get("meta"):
+            st.caption("📋 Deterministic dataset answer — derived directly "
+                       "from the loaded data, no LLM involved.")
+        elif meta.get("grounded") is False:
             st.caption("⚠️ Low grounding confidence — treat this answer with care.")
     if show_sources and meta.get("sources"):
         render_sources(meta["sources"])
@@ -282,7 +311,7 @@ def render_assistant_message(content: str, meta: dict, show_sources: bool,
                f"{meta.get('provider', '?')} / {meta.get('model', '?')}")
 
 
-def handle_prompt(pipeline) -> None:
+def handle_prompt(pipeline, refusal_hint: str = "") -> None:
     """Read chat input, run the pipeline, render and store the exchange."""
     prompt = st.chat_input("Ask a question about the dataset…")
     if not prompt:
@@ -309,6 +338,7 @@ def handle_prompt(pipeline) -> None:
                    for s in getattr(rag, "sources", [])]
         meta = {
             "refusal": bool(rag.refusal), "grounded": bool(rag.grounded),
+            "meta": bool(getattr(rag, "meta", False)),
             "provider": rag.llm_provider, "model": rag.llm_model,
             "retrieval_time": float(rag.retrieval_time),
             "generation_time": float(rag.generation_time),
@@ -318,12 +348,14 @@ def handle_prompt(pipeline) -> None:
         }
         render_assistant_message(rag.answer, meta,
                                  st.session_state.settings["show_sources"],
-                                 st.session_state.settings["min_similarity"])
+                                 st.session_state.settings["min_similarity"],
+                                 refusal_hint)
         st.session_state.messages.append(
             {"role": "assistant", "content": rag.answer, "meta": meta})
 
 
 def render_chat_tab(pipeline) -> None:
+    hint = refusal_hint_text(pipeline)  # topic hint shown below refusals
     st.session_state.setdefault(
         "messages",
         [{"role": "assistant", "content": _WELCOME, "meta": {"welcome": True}}])
@@ -349,13 +381,14 @@ def render_chat_tab(pipeline) -> None:
             render_assistant_message(
                 m["content"], m.get("meta") or {},
                 st.session_state.settings["show_sources"],
-                st.session_state.settings["min_similarity"])
+                st.session_state.settings["min_similarity"],
+                hint)
 
     if pipeline is None:
         st.info("The RAG engine is unavailable (see the sidebar message). "
                 "Once src/rag and the dataset are in place, chat works here.")
         return
-    handle_prompt(pipeline)
+    handle_prompt(pipeline, hint)
 
 
 def _clear_chat() -> None:
@@ -403,14 +436,15 @@ def render_evaluation_tab(pipeline) -> None:
         return
 
     summary = state["summary"]
-    m1, m2, m3 = st.columns(3)
-    m4, m5, m6 = st.columns(3)
+    m1, m2, m3, m4 = st.columns(4)
+    m5, m6, m7, _ = st.columns(4)
     m1.metric("Overall accuracy", f"{summary['overall_accuracy']:.0%}")
     m2.metric("In-dataset accuracy", f"{summary['in_dataset_accuracy']:.0%}")
     m3.metric("Paraphrase accuracy", f"{summary['paraphrase_accuracy']:.0%}")
-    m4.metric("OOD refusal rate", f"{summary['refusal_accuracy']:.0%}")
-    m5.metric("Mean best similarity", f"{summary['mean_best_similarity']:.2f}")
-    m6.metric("Mean latency", f"{summary['mean_latency_s']:.2f}s")
+    m4.metric("Meta/scope accuracy", f"{summary['meta_accuracy']:.0%}")
+    m5.metric("OOD refusal rate", f"{summary['refusal_accuracy']:.0%}")
+    m6.metric("Mean best similarity", f"{summary['mean_best_similarity']:.2f}")
+    m7.metric("Mean latency", f"{summary['mean_latency_s']:.2f}s")
 
     st.dataframe(pd.DataFrame(state["results"]).drop(columns=["actual", "grounded"]),
                  use_container_width=True, hide_index=True)
@@ -432,7 +466,7 @@ def main() -> None:
 
     # Load the engine module first so a missing src/rag degrades gracefully.
     try:
-        _, _, refusal_message = load_rag_module()
+        _, _, refusal_message, _ = load_rag_module()
     except Exception:  # noqa: BLE001 — engine missing; keep the UI usable
         refusal_message = REFUSAL_FALLBACK
         st.sidebar.error("RAG engine not found (`src/rag`). Chat and "
