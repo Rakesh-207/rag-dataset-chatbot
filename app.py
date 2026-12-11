@@ -298,6 +298,7 @@ def handle_prompt(pipeline) -> None:
             except Exception as exc:  # noqa: BLE001 — friendly, never a traceback
                 friendly = friendly_error(exc)
                 st.error(friendly)
+                st.error(friendly)
                 st.session_state.messages.append(
                     {"role": "assistant", "content": friendly,
                      "meta": {"error": True}})

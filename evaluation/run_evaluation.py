@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 import time
 from dataclasses import asdict, dataclass
@@ -45,10 +46,13 @@ from evaluation.test_questions import EVAL_CASES, EvalCase  # noqa: E402
 DEFAULT_DATASET = "data/college_faq.csv"
 DEFAULT_REPORT_PATH = REPO_ROOT / "evaluation" / "TEST_REPORT.md"
 
-#: Default LLM model per provider (kept in sync with RAGConfig defaults).
+#: Default LLM model per provider. NOTE: Groq retired the whole Llama 3.x
+#: line (llama-3.1-8b-instant now returns 404 model_not_found); verified
+#: against the live catalog on 2026-12-11 — gpt-oss-20b is the closest
+#: successor to the retired 8b-instant tier.
 DEFAULT_MODELS = {
     "mock": "mock-extractive",
-    "groq": "llama-3.1-8b-instant",
+    "groq": "openai/gpt-oss-20b",
     "ollama": "llama3.1:8b",
 }
 
@@ -56,6 +60,31 @@ DEFAULT_MODELS = {
 ProgressFn = Optional[Callable[[int, int], None]]
 
 ANSWER_TRUNCATE = 200
+
+#: Typographic whitespace variants that LLMs sometimes emit (e.g. gpt-oss
+#: renders "10:00 AM" with U+202F narrow no-break space). Keyword matching
+#: normalizes these so answers containing the fact are not failed on a
+#: whitespace technicality.
+_SPACE_VARIANTS = str.maketrans({
+    "\u202f": " ",  # narrow no-break space
+    "\u00a0": " ",  # no-break space
+    "\u2009": " ",  # thin space
+    "\u2007": " ",  # figure space
+})
+
+
+def _normalize(text: str) -> str:
+    """Lowercase and normalize typographic whitespace for keyword matching.
+
+    Also collapses spacing quirks around symbols that LLMs vary on (gpt-oss
+    writes "25 %" and "₹ 85,000" with a narrow space; the dataset writes
+    "25%" and "₹85,000"). Pure typographic normalization — the fact must
+    still be present for the case to pass.
+    """
+    text = text.translate(_SPACE_VARIANTS).lower()
+    text = re.sub(r"\s+%", "%", text)
+    text = re.sub(r"([₹$€£])\s+", r"\1", text)
+    return text
 
 
 # ---------------------------------------------------------------------------
@@ -126,7 +155,7 @@ def run_case(pipeline, case: EvalCase) -> CaseResult:
         correct = bool(rag.refusal)
     else:
         correct = (not rag.refusal) and (
-            case.expected_keyword.lower() in str(rag.answer).lower()
+            _normalize(case.expected_keyword) in _normalize(str(rag.answer))
         )
 
     return CaseResult(
