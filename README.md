@@ -18,7 +18,7 @@ Built as the AI/ML Trainee selection task (SimplyFI Softech India Pvt. Ltd.) —
 - **Streamlit chat UI** — chat history, retrieved source rows with similarity scores, per-answer latency, and dataset upload.
 - **Evaluation page** — runs a battery of factual, paraphrased, and out-of-dataset questions and reports retrieval accuracy and groundedness.
 - **Clean, tested code** — pytest unit tests for every pipeline stage, typed dataclasses, and a single-file orchestration API.
-- **Bonus: deployed modern web app** — FastAPI backend + framework-free dark web UI (side-by-side LLM compare mode, live provider status, in-browser evaluation page), one-command VPS deploy behind Cloudflare.
+- **Bonus: deployed modern web app** — FastAPI backend + framework-free dark web UI with a ChatGPT-style model picker (live grouped catalog), one-click new chat, side-by-side LLM compare mode, live provider status, and an in-browser evaluation page — one-command VPS deploy behind Cloudflare.
 - **Bonus: multi-LLM routing** — Groq cloud models + self-hosted Ollama models (LFM2-1.2B edge / llama3.2:3b) + offline Mock, with per-provider latency surfaced in the UI.
 
 ## 🏗️ Architecture
@@ -106,6 +106,8 @@ Everything is controlled by `RAGConfig` (see `src/rag/config.py`): dataset path,
 
 ## 📸 Screenshots
 
+**Streamlit app:**
+
 | Grounded answer + cited sources | Grounded refusal (out-of-dataset) |
 |---|---|
 | ![Grounded chat with sources](screenshots/01_chat_grounded.png) | ![Refusal](screenshots/02_chat_refusal.png) |
@@ -114,9 +116,23 @@ Everything is controlled by `RAGConfig` (see `src/rag/config.py`): dataset path,
 |---|---|
 | ![History](screenshots/03_chat_history.png) | ![Evaluation](screenshots/04_evaluation_tab.png) |
 
-| Sidebar & settings | Fresh app overview |
+| Sidebar: provider + model picker | Fresh app overview |
 |---|---|
 | ![Sidebar](screenshots/05_sidebar_settings.png) | ![Overview](screenshots/06_overview.png) |
+
+**Modern web app** (live at [rag.sometunnel.online](https://rag.sometunnel.online)):
+
+| Overview — model picker in header | Grounded answer + sources |
+|---|---|
+| ![Modern overview](screenshots/07_modern_overview.png) | ![Modern chat](screenshots/08_modern_chat_grounded.png) |
+
+| Model picker (grouped live catalog) | Grounded refusal |
+|---|---|
+| ![Model picker](screenshots/09_modern_model_picker.png) | ![Modern refusal](screenshots/10_modern_refusal.png) |
+
+| Compare mode (two LLMs side-by-side) | Evaluation tab (live run) |
+|---|---|
+| ![Compare](screenshots/11_modern_compare.png) | ![Modern evaluation](screenshots/12_modern_evaluation.png) |
 
 ## 🌐 Live Deployment (bonus track)
 
@@ -140,6 +156,8 @@ python -m evaluation.run_evaluation  # batch evaluation → evaluation/TEST_REPO
 The evaluation set includes factual, paraphrased, and out-of-dataset questions; each answer is checked for correct grounding (refusals on out-of-dataset questions, no invented facts).
 
 **Latest run — Groq · `openai/gpt-oss-20b` (real API, 2026-12-11):** **16/16 · 100% overall** — 100% factual, 100% paraphrase, 100% out-of-dataset refusal accuracy · mean best similarity 0.539 (0.70 in-dataset) · mean latency 0.47 s · 0 errors. Full table with every question, expected vs. actual answer, and groundedness verdicts: [`evaluation/TEST_REPORT.md`](evaluation/TEST_REPORT.md).
+
+*Transparency: retrieval and refusals are deterministic (100% in every run); generation runs at temperature 0.1, so an occasional re-run scores 15/16 when a factually-correct answer is paraphrased without the exact expected keyword — the harness normalizes typographic quirks, and grounding failures would be reported as failures, never masked.*
 
 ## 📊 Evaluation Rubric Mapping
 

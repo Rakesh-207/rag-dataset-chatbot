@@ -26,6 +26,7 @@ const state = {
   health: null,
   busy: false,
   evalRunning: false,
+  convoId: 0,              // bumped by New chat; in-flight responses are dropped
 };
 
 function loadSettings() {
@@ -51,7 +52,9 @@ const els = {
   compareA: $("compare-provider-a"), compareB: $("compare-provider-b"),
   drawer: $("settings-drawer"), backdrop: $("drawer-backdrop"),
   btnSettings: $("btn-settings"), btnCloseSettings: $("btn-close-settings"),
-  providerList: $("provider-list"), modelInput: $("model-input"), modelList: $("model-list"),
+  providerList: $("provider-list"),
+  modelPickerBtn: $("model-picker-btn"), mpLabel: $("mp-label"), mpBadge: $("mp-badge"),
+  mpSpinner: $("mp-spinner"), pickerMenu: $("picker-menu"), btnNewchat: $("btn-newchat"),
   sliders: {
     topK: $("slider-top-k"), minSim: $("slider-min-sim"), temp: $("slider-temp"),
   },
@@ -109,6 +112,33 @@ function providerDisplayName(name) {
   return { mock: "Mock", groq: "Groq", ollama: "Ollama" }[name] || name;
 }
 
+const PROVIDER_GROUP_LABELS = { groq: "Groq (cloud)", ollama: "Self-hosted (Ollama)", mock: "Offline" };
+
+const MODEL_FRIENDLY_NAMES = {
+  "openai/gpt-oss-120b": "GPT-OSS 120B",
+  "openai/gpt-oss-safeguard-20b": "GPT-OSS Safeguard 20B",
+  "openai/gpt-oss-20b": "GPT-OSS 20B",
+  "qwen/qwen3.8-27b": "Qwen3.8 27B",
+  "allam-2-7b": "Allam 2 7B",
+  "llama-3.1-8b-instant": "Llama 3.1 8B (instant)",
+  "llama3.2:3b": "Llama 3.2 3B",
+  "hf.co/LiquidAI/LFM2-1.2B-GGUF:Q4_K_M": "LFM2 1.2B (edge)",
+  "mock-extractive": "Mock (offline)",
+};
+
+function friendlyModel(modelId) {
+  if (!modelId) return "";
+  if (MODEL_FRIENDLY_NAMES[modelId]) return MODEL_FRIENDLY_NAMES[modelId];
+  const tail = String(modelId).split("/").pop().split(":")[0];
+  return tail.replace(/[-_.]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function providerUnavailableHint(provider) {
+  if (provider === "groq") return "add GROQ_API_KEY to enable";
+  if (provider === "ollama") return "Ollama daemon not reachable";
+  return "unavailable";
+}
+
 function providerDescription(name) {
   return {
     mock: "Offline extractive — always available",
@@ -131,6 +161,32 @@ els.tabs.chat.addEventListener("click", () => showTab("chat"));
 els.tabs.eval.addEventListener("click", () => showTab("eval"));
 
 /* ---------------------------------- health / config ---------------------------------- */
+const _fallbackNotified = new Set();
+
+/** Align the active provider/model selection with live availability + catalog. */
+function reconcileActiveModel() {
+  const providers = state.providers;
+  const availableNames = Object.keys(providers).filter((p) => providers[p]?.available);
+  // follow the server default until the user explicitly picks one
+  if (!state.settings.provider) state.settings.provider = state.defaultProvider;
+  // if the active provider vanished, fall back (notify once per provider)
+  if (!providers[state.settings.provider]?.available && availableNames.length) {
+    const fallback = providers[state.defaultProvider]?.available ? state.defaultProvider : availableNames[0];
+    if (!_fallbackNotified.has(state.settings.provider)) {
+      toast(`${providerDisplayName(state.settings.provider)} unavailable — using ${providerDisplayName(fallback)}`, "info");
+      _fallbackNotified.add(state.settings.provider);
+    }
+    state.settings.provider = fallback;
+    state.settings.model = "";
+  }
+  // resolve/drop stale model ids (provider catalogs rotate)
+  const models = providers[state.settings.provider]?.models || [];
+  if (!state.settings.model || (models.length && !models.includes(state.settings.model))) {
+    state.settings.model = models[0] || "";
+  }
+  saveSettings();
+}
+
 async function refreshHealth() {
   els.healthLabel.textContent = "checking…";
   els.healthPill.className = "health-pill";
@@ -146,16 +202,17 @@ async function refreshHealth() {
     els.healthLabel.textContent = anyUp
       ? `online${datasetRows ? ` · ${datasetRows} rows` : ""}`
       : "providers down";
+    reconcileActiveModel();
+    renderModelPicker();
     renderProviderCards();
     renderProviderSelects();
+    renderEvalSelects();
     renderSysinfo();
-    if (!state.settings.provider) {
-      // follow the server default unless the user chose one
-      els.providerList.querySelector(`input[value="${state.defaultProvider}"]`)?.click();
-    }
   } catch (error) {
     els.healthPill.classList.add("is-down");
     els.healthLabel.textContent = "offline";
+    els.modelPickerBtn.classList.add("is-ready"); // stop the spinner
+    els.mpLabel.textContent = "offline";
     toast(error.message, "error");
   }
 }
@@ -188,7 +245,7 @@ function closeDrawer() {
 els.btnSettings.addEventListener("click", openDrawer);
 els.btnCloseSettings.addEventListener("click", closeDrawer);
 els.backdrop.addEventListener("click", closeDrawer);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeDrawer(); closePicker(); } });
 
 function renderProviderCards() {
   const order = ["mock", "groq", "ollama"];
@@ -212,21 +269,116 @@ function renderProviderCards() {
   els.providerList.querySelectorAll("input[name=provider]").forEach((radio) => {
     radio.addEventListener("change", () => {
       state.settings.provider = radio.value;
-      state.settings.model = ""; // reset model when provider changes
+      state.settings.model = state.providers[radio.value]?.models?.[0] || ""; // provider default
       saveSettings();
       renderProviderCards();
-      renderModelDatalist();
+      renderModelPicker();
       syncProviderSelects();
     });
   });
 }
 
-function renderModelDatalist() {
+function renderModelDatalist() { /* replaced by the header model picker */ }
+
+/* ------------------------- header model picker ------------------------- */
+let pickerOpen = false;
+
+function activeModelInfo() {
   const provider = state.settings.provider || state.defaultProvider;
   const models = state.providers[provider]?.models || [];
-  els.modelList.innerHTML = models.map((m) => `<option value="${escapeHtml(m)}"></option>`).join("");
-  if (!els.modelInput.value) els.modelInput.placeholder = models.length ? models[0] : "provider default";
+  const model = state.settings.model || models[0] || "";
+  return { provider, model };
 }
+
+/** Header button: friendly model name + provider badge. */
+function renderModelPicker() {
+  if (!state.health) return; // keep the loading spinner until the catalog arrives
+  const { provider, model } = activeModelInfo();
+  els.modelPickerBtn.disabled = false;
+  els.modelPickerBtn.classList.add("is-ready");
+  els.mpLabel.textContent = friendlyModel(model) || providerDisplayName(provider);
+  els.mpLabel.title = model || provider;
+  els.mpBadge.textContent = providerDisplayName(provider);
+  els.mpBadge.hidden = false;
+  if (pickerOpen) renderPickerMenu();
+}
+
+/** Grouped, ChatGPT-style dropdown built from the live /api/health catalog. */
+function renderPickerMenu() {
+  const { provider: activeProvider, model: activeModel } = activeModelInfo();
+  const order = ["groq", "ollama", "mock"];
+  els.pickerMenu.innerHTML = order.map((name) => {
+    const info = state.providers[name] || { available: false, models: [], reason: "" };
+    const head = `<div class="picker-group-head"><span>${PROVIDER_GROUP_LABELS[name] || providerDisplayName(name)}</span>${
+      info.available ? `<span class="picker-count">${info.models.length} model${info.models.length === 1 ? "" : "s"}</span>` : ""
+    }</div>`;
+    if (!info.available) {
+      return `<div class="picker-group is-disabled">${head}<div class="picker-empty">${escapeHtml(providerUnavailableHint(name))}</div></div>`;
+    }
+    const items = info.models.map((m) => {
+      const active = name === activeProvider && m === activeModel;
+      return `<button type="button" class="picker-item ${active ? "is-active" : ""}" role="option" aria-selected="${active}" data-provider="${name}" data-model="${escapeHtml(m)}">
+        <svg class="pi-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
+        <span class="pi-name">${escapeHtml(friendlyModel(m))}</span>
+        <span class="pi-id">${escapeHtml(m)}</span>
+      </button>`;
+    }).join("");
+    return `<div class="picker-group">${head}${items}</div>`;
+  }).join("");
+}
+
+function openPicker() {
+  pickerOpen = true;
+  renderPickerMenu(); // rebuild so availability is fresh at open time
+  els.pickerMenu.hidden = false;
+  els.modelPickerBtn.classList.add("is-open");
+  els.modelPickerBtn.setAttribute("aria-expanded", "true");
+}
+
+function closePicker() {
+  pickerOpen = false;
+  els.pickerMenu.hidden = true;
+  els.modelPickerBtn.classList.remove("is-open");
+  els.modelPickerBtn.setAttribute("aria-expanded", "false");
+}
+
+function selectModel(provider, model) {
+  if (!state.providers[provider]?.available) return;
+  state.settings.provider = provider;
+  state.settings.model = model || (state.providers[provider].models[0] || "");
+  saveSettings();
+  closePicker();
+  renderModelPicker();
+  renderProviderCards();  // drawer radio cards follow the picker
+  syncProviderSelects();  // compare column A follows the picker
+  renderEvalSelects();    // evaluation provider follows too
+  toast(`${friendlyModel(state.settings.model)} · ${providerDisplayName(provider)} selected`, "info", 2200);
+}
+
+els.modelPickerBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  pickerOpen ? closePicker() : openPicker();
+});
+els.pickerMenu.addEventListener("click", (e) => {
+  const item = e.target.closest(".picker-item");
+  if (!item) return;
+  e.stopPropagation();
+  selectModel(item.dataset.provider, item.dataset.model);
+});
+document.addEventListener("click", (e) => {
+  if (pickerOpen && !e.target.closest(".model-picker")) closePicker();
+});
+
+/* ------------------------- new chat ------------------------- */
+function clearConversation() {
+  state.convoId += 1; // in-flight responses for the old conversation are dropped
+  els.messages.innerHTML = "";
+  els.hero.style.display = "";
+  state.busy = false;
+  els.sendBtn.disabled = !textarea.value.trim();
+  toast("Conversation cleared", "info", 2400);
+}
+els.btnNewchat.addEventListener("click", clearConversation);
 
 function bindSliders() {
   const fill = (input) => {
@@ -255,12 +407,15 @@ function bindSliders() {
   els.btnReset.addEventListener("click", () => {
     state.settings = { ...DEFAULT_SETTINGS };
     saveSettings();
-    els.modelInput.value = "";
     els.compareToggle.checked = false;
     state.settings.compare = false;
     syncCompareUI();
     hydrateControls();
     renderProviderCards();
+    if (state.health) {
+      reconcileActiveModel();
+      renderModelPicker();
+    }
     toast("Settings reset to defaults", "info");
   });
 }
@@ -270,7 +425,6 @@ function hydrateControls() {
   els.sliders.minSim.value = state.settings.minSimilarity;
   els.sliders.temp.value = state.settings.temperature;
   for (const input of Object.values(els.sliders)) input.dispatchEvent(new Event("input"));
-  els.modelInput.value = state.settings.model || "";
   els.compareToggle.checked = state.settings.compare;
   syncCompareUI();
 }
@@ -307,7 +461,13 @@ els.compareToggle.addEventListener("change", () => {
   saveSettings();
   syncCompareUI();
 });
-els.compareA.addEventListener("change", () => { state.settings.provider = els.compareA.value; saveSettings(); renderProviderCards(); renderModelDatalist(); });
+els.compareA.addEventListener("change", () => {
+  state.settings.provider = els.compareA.value;
+  state.settings.model = state.providers[els.compareA.value]?.models?.[0] || "";
+  saveSettings();
+  renderProviderCards();
+  renderModelPicker();
+});
 els.compareB.addEventListener("change", () => { state.settings.compareB = els.compareB.value; saveSettings(); });
 
 const textarea = els.input;
@@ -428,12 +588,13 @@ function setBusy(busy) {
 async function sendChat(question) {
   addUserMessage(question);
   const typing = appendTyping(question);
+  const convo = state.convoId; // New chat mid-flight discards this response
   setBusy(true);
   const provider = state.settings.provider || state.defaultProvider;
   const body = {
     question,
     provider,
-    model: els.modelInput.value.trim() || undefined,
+    model: state.settings.model || undefined,
     top_k: state.settings.topK,
     min_similarity: state.settings.minSimilarity,
     temperature: state.settings.temperature,
@@ -444,15 +605,19 @@ async function sendChat(question) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
+    if (convo !== state.convoId) return;
     removeTyping(typing);
     appendAnswer(payload);
   } catch (error) {
+    if (convo !== state.convoId) return;
     removeTyping(typing);
     appendErrorBubble(error);
     toast(error.message, "error");
   } finally {
-    setBusy(false);
-    textarea.focus();
+    if (convo === state.convoId) {
+      setBusy(false);
+      textarea.focus();
+    }
   }
 }
 
@@ -467,11 +632,12 @@ function appendErrorBubble(error) {
 async function sendCompare(question) {
   addUserMessage(question);
   const typing = appendTyping(question);
+  const convo = state.convoId;
   setBusy(true);
   const body = {
     question,
     providers: [els.compareA.value, els.compareB.value],
-    model: els.modelInput.value.trim() || undefined,
+    model: state.settings.model || undefined,
     top_k: state.settings.topK,
     min_similarity: state.settings.minSimilarity,
     temperature: state.settings.temperature,
@@ -482,6 +648,7 @@ async function sendCompare(question) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }, 200000);
+    if (convo !== state.convoId) return;
     removeTyping(typing);
 
     const wrap = document.createElement("div");
@@ -504,11 +671,12 @@ async function sendCompare(question) {
     els.messages.appendChild(wrap);
     scrollChat();
   } catch (error) {
+    if (convo !== state.convoId) return;
     removeTyping(typing);
     appendErrorBubble(error);
     toast(error.message, "error");
   } finally {
-    setBusy(false);
+    if (convo === state.convoId) setBusy(false);
   }
 }
 

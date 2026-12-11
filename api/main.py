@@ -603,7 +603,11 @@ async def compare(request: CompareRequest) -> dict[str, Any]:
 
     async def one(provider: str) -> dict[str, Any]:
         try:
-            payload = await _answer_via_pipeline(request, provider)
+            # Model ids are provider-scoped: clear the shared model so each
+            # provider resolves its own default (e.g. mock must not adopt a
+            # groq model id when the picker had groq selected).
+            per_provider = request.model_copy(update={"model": None})
+            payload = await _answer_via_pipeline(per_provider, provider)
             return {"provider": provider, "ok": True, **payload}
         except asyncio.TimeoutError:
             return {"provider": provider, "ok": False,

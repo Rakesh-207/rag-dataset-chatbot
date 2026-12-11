@@ -53,7 +53,7 @@ DEFAULT_REPORT_PATH = REPO_ROOT / "evaluation" / "TEST_REPORT.md"
 DEFAULT_MODELS = {
     "mock": "mock-extractive",
     "groq": "openai/gpt-oss-20b",
-    "ollama": "llama3.1:8b",
+    "ollama": "llama3.2:3b",
 }
 
 #: Optional per-case progress hook: ``callback(done, total)``.

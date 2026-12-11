@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261211a">
 </head>
 <body>
   <div class="app">
@@ -33,9 +33,21 @@
       </nav>
 
       <div class="topbar-actions">
+        <div class="model-picker" id="model-picker">
+          <button id="model-picker-btn" class="model-picker-btn" aria-haspopup="listbox" aria-expanded="false" title="Active model — click to change" disabled>
+            <span class="mp-spinner" id="mp-spinner" aria-hidden="true"></span>
+            <span class="mp-label" id="mp-label">Loading models…</span>
+            <span class="mp-badge" id="mp-badge" hidden></span>
+            <svg class="mp-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="picker-menu" id="picker-menu" role="listbox" aria-label="Available models" hidden></div>
+        </div>
         <button id="health-pill" class="health-pill" title="API health — click to refresh" aria-label="API health status">
           <span class="dot" id="health-dot"></span>
           <span id="health-label">checking…</span>
+        </button>
+        <button id="btn-newchat" class="icon-btn newchat" aria-label="New chat — clear the conversation" title="New chat — clear the conversation">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
         <button id="btn-settings" class="icon-btn" aria-label="Open settings" title="Settings">
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56h.01a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.03Z"/></svg>
@@ -149,10 +161,6 @@
         <div class="field-label">LLM provider</div>
         <div class="provider-list" id="provider-list"><!-- radio cards injected --></div>
 
-        <div class="field-label">Model <span class="field-hint">for the selected provider</span></div>
-        <input id="model-input" class="text-input" list="model-list" placeholder="provider default" spellcheck="false">
-        <datalist id="model-list"></datalist>
-
         <div class="slider-row">
           <div class="slider-head"><span class="field-label">Top K</span><output id="out-top-k">5</output></div>
           <input type="range" id="slider-top-k" min="1" max="10" step="1" value="5">
@@ -181,6 +189,6 @@
     <div class="toasts" id="toasts" aria-live="polite"></div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=20261211a"></script>
 </body>
 </html>
