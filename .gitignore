@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# Data / indexes (regenerable)
+chroma_db/
+*.duckdb
+*.wal
+
+# Caches
+.cache/
+.huggingface/
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
